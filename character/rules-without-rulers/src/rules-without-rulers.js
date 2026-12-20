@@ -58,7 +58,8 @@
   };
   const row = (g, at, a0, a1, y, size, count, seed, lift) => { for (let i = 0; i < count; i++) { const k = mix(i, seed); digit(g, at, a0 + (a1 - a0) * (i + 0.5) / count, y, size, (k >>> 3) & 1, (k >>> 6) % 2, lift); } };
   const plagueGeometry = cached(() => {
-    const F = 0.265, orange = "#ef5a12", deep = "#b93c08", rim = "#8a2c06", R = (t) => 0.15 * Math.pow(1 - t, 0.8) + 0.012, at = (t) => ({ x: 0, y: 0.2 - 0.05 * t - 0.3 * t * t, z: F + 0.02 + 0.6 * t });
+    const F = 0.265, orange = "#ef5a12", deep = "#b93c08", rim = "#8a2c06", BEAK = 1.125, R = (t) => (0.15 * Math.pow(1 - t, 0.8) + 0.012) * (1 + (BEAK - 1) * Math.min(1, t / 0.5)),
+      at = (t) => ({ x: 0, y: 0.2 + BEAK * (-0.05 * t - 0.3 * t * t), z: F + 0.02 + BEAK * 0.6 * t });
     const parts = [
       tube({ rings: 10, segments: 6, radius: R, colorFn: (t) => t > 0.88 ? deep : orange, path: at }),
       box({ w: 0.44, h: 0.2, d: 0.07, color: orange, offset: { x: 0, y: 0.285, z: F } }), box({ w: 0.36, h: 0.1, d: 0.07, color: orange, offset: { x: 0, y: 0.145, z: F } }),
