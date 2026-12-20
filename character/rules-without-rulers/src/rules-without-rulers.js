@@ -193,36 +193,85 @@
     }
     return sleeves.get(h);
   };
-  const staffs = new Map();
-  const staff = (h) => {
-    if (!staffs.has(h)) {
-      const u = h / 16, wood = ["#4b3421", "#3b2717", "#5a4029"], foot = -3 * u, neck = 16.6 * u, heart = 19.2 * u;
-      const parts = [tube({ rings: 22, segments: 7, radius: (t) => (0.42 + 0.18 * t + 0.05 * Math.sin(t * 19)) * u, colorFn: (t) => wood[Math.floor(t * 22) % 3],
-        path: (t) => ({ x: 0.22 * u * Math.sin(t * 7.5), y: foot + (neck - foot) * t, z: 0.2 * u * Math.sin(t * 5.2 + 1) }) })];
-      for (const y of [2.5, 9, 14.6]) parts.push(lathe({ profile: [[0.42 * u, (y - 0.25) * u], [0.62 * u, y * u], [0.42 * u, (y + 0.25) * u]], segments: 7, color: wood[1] }));
-      for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2 + 0.4, cx = Math.cos(a), cz = Math.sin(a);
-        parts.push(tube({ rings: 12, segments: 5, radius: (t) => (0.44 - 0.32 * t) * u, colorFn: (t) => t > 0.8 ? "#2a1b10" : wood[i % 3],
-          path: (t) => { const out = Math.sin(t * 2.75) * 1.75 * u + 0.2 * u * (1 - t); return { x: cx * out, y: neck - 0.3 * u + t * 4.6 * u, z: cz * out }; } }));
-      }
-      parts.push(lathe({ profile: [[0, heart - 1.3 * u], [0.75 * u, heart - 1.1 * u], [0.95 * u, heart - 0.7 * u], [0.6 * u, heart - 0.6 * u], [0, heart - 0.6 * u]], segments: 7, color: "#1d140d" }));
-      const made = merge(...parts);
-      made.stoneAxe = true;
-      made.weaponLength = 20 * u;
-      staffs.set(h, made);
-    }
-    return staffs.get(h);
+  // Valhodl's level 3 sword (keep-models.js `keepWeapon("sword4")`, held at `heldWeapon`'s size), copied here
+  // because keep-models.js loads only with Valhodl: a broad black blade with a saw of orange barbs down both edges, two
+  // orange lines down its middle, an arrowhead point outlined in orange, an angular crossguard with an orange diamond,
+  // a grip wound in an orange spiral and an orange ball for a pommel. In voxels of `SWORD.cell` sixteenths of the
+  // Ooga's height, drawn at `SWORD.held` of that and lifted `SWORD.lift` sixteenths so the guard clears the fist.
+  // `flames`: where along the blade (0 the guard, 1 the tip), to which edge, and how big a small flame stands on it.
+  const SWORD = { cell: 0.25, held: 0.5, lift: 0.4, grip: [-7, 3], guard: [4, 9], blade: [10, 110], body: 7, barb: 11, reach: 4.5, head: 0.88,
+    wide: (t) => t < 0.88 ? 7 + 3 : 9.5 * (1 - (t - 0.88) / 0.12),
+    flames: [[0.1, 1, 1], [0.24, -1, 0.85], [0.4, 0.8, 0.9], [0.55, -0.8, 0.75], [0.7, 0.6, 0.7], [0.86, -0.4, 0.55]] };
+  const SWORD_HEX = ["#121214", "#19191c", "#0c0c0e", "#ff5a14", "#ff7a2a", "#ff5c12", "#ff7422", "#c23c08", "#ff6418", "#d2480c", "#131315", "#1a1a1e"];
+  // keep-layout.js `hash2`, so the blade's tones fall where Valhodl's do.
+  const hash2 = (x, z) => {
+    let n = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
   };
-  const FLAMES = [[1.05, 5.2, 0.5, 0.6, "#ff5a0a"], [0.8, 3.9, 1.3, 2.4, "#ff6f12"], [0.75, 3.4, 1.2, 4.5, "#ff4a06"], [0.6, 2.9, 1.5, 5.6, "#ff7d1c"], [0.68, 3.8, 0.3, 3.4, "#ffb92e"], [0.4, 2.6, 0.2, 1.2, "#fff0b0"]];
-  const flames = new Map();
-  const flame = (h, i) => {
-    const key = h + ":" + i;
-    if (!flames.has(key)) {
-      const u = h / 16, [r, tall, lean, turn, color] = FLAMES[i];
-      flames.set(key, tube({ rings: 9, segments: 6, emissive: 1, radius: (t) => r * u * (0.35 + 1.5 * t) * Math.pow(1 - t, 1.15) * 1.9, colorFn: () => color,
-        path: (t) => ({ x: Math.cos(turn) * lean * u * t * t + 0.12 * u * Math.sin(t * 6 + turn), y: tall * u * t, z: Math.sin(turn) * lean * u * t * t + 0.12 * u * Math.cos(t * 5 + turn) }) }));
+  const swordUnit = (h) => h / 16 * SWORD.cell * SWORD.held;
+  const swords = new Map();
+  const sword = (h) => {
+    if (!swords.has(h)) {
+      const F = SWORD, vox = BL.models.makeVox(), hash = (p, q) => hash2(p * 3 + 11, q * 5 + 7);
+      const BLACK = 0, LINE = 3, EDGE = 5, BALL = 8, GRIP = 10, IRON = 11, Y0 = F.blade[0], Y1 = F.blade[1], W = F.body, P = F.barb;
+      const black = (y, z) => BLACK + Math.floor(hash(y >> 1, z) * 3), orange = (y, z) => EDGE + (hash(y, z) > 0.7 ? 1 : 0);
+      for (let y = Y0; y <= Y1; y++) {
+        const t = (y - Y0) / (Y1 - Y0), head = t >= F.head;
+        const body = head ? (W + 2.5) * (1 - (t - F.head) / (1 - F.head)) : W;
+        const step = (y - Y0) % P, phase = Math.max(0, (step - 4) / (P - 5)), barb = head || t < 0.03 || step < 4 ? 0 : 1 + phase * F.reach;
+        const w = Math.round(body + barb), inner = Math.round(body);
+        for (let a = 0; a <= w; a++) for (const side of a ? [-1, 1] : [1]) {
+          const z = a * side, thick = a <= inner + 1 ? 1 : 0;
+          for (let x = -thick; x <= thick; x++) {
+            const flat = Math.abs(x) === thick;
+            let c;
+            if (a >= inner) c = orange(y, z);
+            else if (head && a >= inner - 1) c = orange(y, z);
+            else if ((a === 1 || a === 2) && flat && t > 0.04 && t < 0.94 && inner > 3) c = LINE + (hash(y, z) > 0.75 ? 1 : 0);
+            else c = black(y, z);
+            if (a > inner && !head && phase > 0.85) c = EDGE + 2;
+            vox.set(x, y, z, c);
+          }
+        }
+      }
+      const G0 = F.guard[0], GM = 6.5, HALF = [8, 12, 16, 16, 12, 8];
+      for (let y = G0; y <= F.guard[1]; y++) {
+        const half = HALF[y - G0], dy = Math.abs(y - GM);
+        for (let z = -half; z <= half; z++) {
+          const a = Math.abs(z), rim = a >= half - 1 || y === G0 || y === F.guard[1], gem = a + dy <= 3;
+          for (let x = a < 9 ? -1 : 0; x <= (a < 9 ? 1 : 0); x++) vox.set(x, y, z, gem ? (a + dy < 1.6 ? BLACK : LINE) : rim ? orange(y, z) : IRON);
+        }
+      }
+      for (const side of [-1, 1]) { for (const y of [6, 7]) { vox.set(0, y, side * 17, EDGE); vox.set(0, y, side * 18, EDGE + 2); } vox.set(0, F.guard[1] + 1, side * 10, EDGE); vox.set(0, F.guard[1] + 2, side * 11, EDGE + 2); vox.set(0, G0 - 1, side * 7, EDGE + 2); vox.set(0, G0 - 2, side * 8, EDGE + 2); }
+      const RING = [[-1, -2], [0, -2], [1, -2], [2, -1], [2, 0], [2, 1], [1, 2], [0, 2], [-1, 2], [-2, 1], [-2, 0], [-2, -1]];
+      for (let y = F.grip[0]; y <= F.grip[1]; y++) {
+        for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) vox.set(x, y, z, GRIP);
+        RING.forEach(([x, z], i) => vox.set(x, y, z, ((y - F.grip[0]) * 3 + i) % 12 < 5 ? EDGE + (i & 1) : GRIP));
+      }
+      const P0 = F.grip[0] - 1;
+      for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) if (Math.abs(x) + Math.abs(z) < 4) vox.set(x, P0, z, IRON);
+      for (let k = 1; k <= 7; k++) {
+        const r = Math.sqrt(Math.max(0, 3.7 * 3.7 - (k - 4) * (k - 4)));
+        for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) if (Math.hypot(x, z) <= r) vox.set(x, P0 - k, z, BALL + (hash(x + k, z) > 0.7 ? 1 : 0));
+      }
+      const u = swordUnit(h);
+      swords.set(h, Object.assign(BL.models.voxelGeometry(vox, { unit: u, palette: SWORD_HEX, origin: { x: -u / 2, y: F.lift * h / 16, z: -u / 2 },
+        emissive: { 3: 1, 4: 1, 5: 0.55, 6: 0.5, 7: 0.3, 8: 0.5, 9: 0.3 } }), { slingTurn: Math.PI / 2, slingHiltUp: true }));
     }
-    return flames.get(key);
+    return swords.get(h);
+  };
+  // A small flame licking up the blade toward its point, its foot at its own origin at scale 1 (character-aura.js
+  // `parts.torch` makes it burn), leaning out past the edge it stands on.
+  const blades = new Map();
+  const bladeFlame = (h, i) => {
+    const key = h + ":" + i;
+    if (!blades.has(key)) {
+      const u = h / 16, [, side, size] = SWORD.flames[i], r = 0.42 * size, tall = 2.6 * size;
+      blades.set(key, tube({ rings: 8, segments: 6, emissive: 1, radius: (t) => r * u * (0.35 + 1.5 * t) * Math.pow(1 - t, 1.15) * 1.9, colorFn: () => i % 2 ? "#ff7d1c" : "#ff5a0a",
+        path: (t) => ({ x: 0.08 * u * Math.sin(t * 6 + i), y: tall * u * t, z: side * 0.55 * size * u * t * t }) }));
+    }
+    return blades.get(key);
   };
   const RUNES = {
     P: [0.6, [[0, 0], [0, 1], [0.4, 1], [0.58, 0.86], [0.58, 0.62], [0.4, 0.48], [0, 0.48]]],
@@ -286,7 +335,7 @@
     display: "genXbtc",
     joined: 1789801750,
     lastCommit: 1789954043,
-    look: { frame: 2, pixieDust: true, stoneAxe: true, hairless: true, bald: true, cleanShaven: true, noBrow: true, noPupils: true, face: "none", skin: "#141211", hair: "#0b0b0d", fur: "#111113", height: 1.25 },
+    look: { frame: 2, pixieDust: true, hairless: true, bald: true, cleanShaven: true, noBrow: true, noPupils: true, face: "none", skin: "#141211", hair: "#0b0b0d", fur: "#111113", height: 1.25 },
     voice: {
       poke: "POWER OVERWHELMING",
       idle: ["Shut up you larp", "Rules Without Rulers"]
@@ -302,7 +351,7 @@
         for (const g of all) g.faces.forEach((q, i) => { q.color = CLOTH[i % 3]; });
         return body;
       },
-      club: (k) => ({ default: staff(k.h), rest: { x: 0, y: Math.PI / 2, z: 0.24 }, carry: { x: 0, y: Math.PI / 2, z: 0.95 } }),
+      club: (k) => ({ default: sword(k.h), rest: { x: 0.95, z: 0 }, carry: { x: 0.95, z: 0 } }),
       torso(k, v) { v.fill(0, 8, 0, 7, 0, 5, k.color("#111010")); },
       skull(k, v) {
         v.fill(2, 4, 1, 4, 1, 3, k.color("#040303"));
@@ -330,7 +379,8 @@
         k.parts.sigil = createNode({ position: { x: 0, y: -0.488 * h, z: 0 }, geometry: ring });
         k.parts.sigilVeil = veils.map((veil) => { const lit = createNode({ geometry: veil, smokeOpacity: 0.45 }); addChild(k.parts.sigil, lit); return lit; });
         addChild(k.root, k.parts.sigil);
-        k.parts.torch = FLAMES.map((f, i) => { const lit = createNode({ position: { x: 0, y: 18.3 * k.u, z: 0 }, geometry: flame(h, i) }); addChild(k.parts.club, lit); return lit; });
+        const su = swordUnit(h), lift = SWORD.lift * k.u, [b0, b1] = SWORD.blade;
+        k.parts.torch = SWORD.flames.map(([t, side], i) => { const lit = createNode({ position: { x: 0, y: lift + (b0 + t * (b1 - b0)) * su, z: side * Math.max(1, SWORD.wide(t) - 1.5) * su }, geometry: bladeFlame(h, i) }); addChild(k.parts.club, lit); return lit; });
         addChild(k.parts.torso, createNode({ scale: { x: h, y: h, z: h }, geometry: mantleGeometry() }));
         for (const arm of [k.parts.armR, k.parts.armL]) {
           const worn = createNode({ geometry: sleeve(h) });
