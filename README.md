@@ -4,8 +4,8 @@ genXbtc, my character for [Ooga Booga Land](https://oogabooga.land).
 
 ```
 ooga.json                                                    the character this repository holds
-characters/rules-without-rulers/character.json               the baked character: the only file the island reads
-characters/rules-without-rulers/src/rules-without-rulers.js  the editable source it is baked from
+character/rules-without-rulers/character.json                the baked character: the only file the island reads
+character/rules-without-rulers/src/rules-without-rulers.js   the editable source it is baked from
 ```
 
 ## Changing it
@@ -14,7 +14,7 @@ You need a checkout of [oogaboogaland](https://github.com/OogaBoogaX/oogaboogala
 
 1. Edit the source file here, then copy it into the checkout's `src/characters/`.
 2. In the checkout, run `npm run build`, then bake:
-   `npm run character:bake -- rules-without-rulers ../ooga-characters/characters/rules-without-rulers/character.json`
+   `npm run character:bake -- rules-without-rulers ../ooga-characters/character/rules-without-rulers/character.json`
 3. Restore the checkout's own copy, then commit and push here.
 
 Pushing the source alone changes nothing on the island: bake it first. Never edit `character.json` by hand.
