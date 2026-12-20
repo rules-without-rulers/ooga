@@ -257,7 +257,7 @@
       }
       const u = swordUnit(h);
       swords.set(h, Object.assign(BL.models.voxelGeometry(vox, { unit: u, palette: SWORD_HEX, origin: { x: -u / 2, y: F.lift * h / 16, z: -u / 2 },
-        emissive: { 3: 1, 4: 1, 5: 0.55, 6: 0.5, 7: 0.3, 8: 0.5, 9: 0.3 } }), { slingTurn: Math.PI / 2, slingHiltUp: true }));
+        emissive: { 3: 0.15, 4: 0.15, 5: 0.1, 6: 0.1, 8: 0.1, 9: 0.05 } }), { slingTurn: Math.PI / 2, slingHiltUp: true }));
     }
     return swords.get(h);
   };
